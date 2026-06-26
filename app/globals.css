@@ -1,26 +1,218 @@
-@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: 0 0% 98%;
+    --foreground: 224 71% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 71% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71% 4%;
+    --primary: 226 71% 11%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 224 71% 4%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 8% 46%;
+    --accent: 43 68% 52%;
+    --accent-foreground: 224 71% 4%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 226 71% 11%;
+    --radius: 0.625rem;
+    --chart-1: 226 71% 40%;
+    --chart-2: 43 68% 52%;
+    --chart-3: 142 76% 36%;
+    --chart-4: 0 72% 51%;
+    --chart-5: 291 64% 42%;
+    --sidebar-background: 226 71% 11%;
+    --sidebar-foreground: 220 14% 90%;
+    --sidebar-primary: 43 68% 52%;
+    --sidebar-primary-foreground: 226 71% 11%;
+    --sidebar-accent: 226 60% 18%;
+    --sidebar-accent-foreground: 220 14% 90%;
+    --sidebar-border: 226 60% 16%;
+    --sidebar-ring: 43 68% 52%;
+  }
+
+  .dark {
+    --background: 224 71% 4%;
+    --foreground: 220 14% 96%;
+    --card: 226 60% 7%;
+    --card-foreground: 220 14% 96%;
+    --popover: 226 60% 7%;
+    --popover-foreground: 220 14% 96%;
+    --primary: 43 68% 52%;
+    --primary-foreground: 226 71% 4%;
+    --secondary: 226 60% 12%;
+    --secondary-foreground: 220 14% 96%;
+    --muted: 226 60% 12%;
+    --muted-foreground: 220 8% 55%;
+    --accent: 43 68% 52%;
+    --accent-foreground: 226 71% 4%;
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 226 60% 14%;
+    --input: 226 60% 14%;
+    --ring: 43 68% 52%;
+    --chart-1: 43 68% 52%;
+    --chart-2: 142 76% 36%;
+    --chart-3: 291 64% 55%;
+    --chart-4: 0 72% 51%;
+    --chart-5: 226 71% 60%;
+    --sidebar-background: 226 71% 6%;
+    --sidebar-foreground: 220 14% 88%;
+    --sidebar-primary: 43 68% 52%;
+    --sidebar-primary-foreground: 226 71% 6%;
+    --sidebar-accent: 226 60% 11%;
+    --sidebar-accent-foreground: 220 14% 88%;
+    --sidebar-border: 226 60% 10%;
+    --sidebar-ring: 43 68% 52%;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/30;
+  }
+}
+
+@layer components {
+  /* Glass Card */
+  .glass-card {
+    @apply bg-white/70 dark:bg-white/5 backdrop-blur-xl border border-white/20 dark:border-white/10 rounded-xl shadow-xl;
+  }
+
+  /* Premium Card */
+  .premium-card {
+    @apply bg-card border border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-300;
+  }
+
+  /* Stat Card */
+  .stat-card {
+    @apply bg-card border border-border rounded-xl p-6 hover:border-primary/30 transition-all duration-300 hover:shadow-lg;
+  }
+
+  /* Gold gradient text */
+  .text-gradient-gold {
+    @apply bg-gradient-to-r from-gold-400 to-gold-600 bg-clip-text text-transparent;
+  }
+
+  /* Navy gradient text */
+  .text-gradient-navy {
+    @apply bg-gradient-to-r from-navy-700 to-navy-500 bg-clip-text text-transparent;
+  }
+
+  /* Sidebar item */
+  .sidebar-item {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
+           text-sidebar-foreground/70 hover:text-sidebar-foreground
+           hover:bg-sidebar-accent transition-all duration-200 cursor-pointer;
+  }
+
+  .sidebar-item.active {
+    @apply text-sidebar-primary bg-sidebar-accent;
+  }
+
+  /* Priority badge */
+  .priority-low {
+    @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400;
+  }
+
+  .priority-medium {
+    @apply bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400;
+  }
+
+  .priority-high {
+    @apply bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400;
+  }
+
+  .priority-critical {
+    @apply bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400;
+  }
+
+  /* Status badge */
+  .status-active {
+    @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400;
+  }
+
+  .status-delayed {
+    @apply bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400;
+  }
+
+  .status-on-hold {
+    @apply bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400;
+  }
+
+  .status-completed {
+    @apply bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400;
+  }
+
+  /* Shimmer skeleton */
+  .skeleton {
+    @apply bg-gradient-to-r from-muted via-muted/50 to-muted bg-[length:200%_100%] animate-shimmer rounded;
+  }
+
+  /* Command palette overlay */
+  .command-overlay {
+    @apply fixed inset-0 z-50 bg-black/60 backdrop-blur-sm;
+  }
+
+  /* Gantt bar */
+  .gantt-bar {
+    @apply h-7 rounded-md flex items-center px-2 text-xs font-medium text-white cursor-pointer
+           hover:opacity-90 transition-opacity duration-200;
+  }
+
+  /* Stage indicator */
+  .stage-indicator {
+    @apply flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border;
+  }
+}
+
+@layer utilities {
+  /* Scrollbar hide */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Text balance */
+  .text-balance {
+    text-wrap: balance;
+  }
 }

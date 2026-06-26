@@ -1,0 +1,675 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── ENUMS ────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  SUPER_ADMIN
+  ORG_ADMIN
+  PROJECT_MANAGER
+  ARCHITECT
+  ENGINEER
+  QUANTITY_SURVEYOR
+  CONTRACTOR
+  SITE_SUPERVISOR
+  CLIENT
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ON_HOLD
+  DELAYED
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum ProjectStage {
+  CONCEPT
+  DESIGN
+  DOCUMENTATION
+  APPROVAL
+  PROCUREMENT
+  CONSTRUCTION
+  HANDOVER
+  MAINTENANCE
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  CANCELLED
+}
+
+enum DrawingStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SUPERSEDED
+  REJECTED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  PENDING
+  APPROVED
+  DELIVERED
+  CANCELLED
+}
+
+enum ChangeOrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SiteReportType {
+  DAILY
+  WEEKLY
+  INCIDENT
+  INSPECTION
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_DUE
+  DRAWING_APPROVED
+  DRAWING_REJECTED
+  INVOICE_DUE
+  PROJECT_UPDATE
+  MENTION
+  SYSTEM
+}
+
+enum InventoryCategory {
+  MATERIAL
+  EQUIPMENT
+  VEHICLE
+  TOOL
+}
+
+enum InventoryStatus {
+  AVAILABLE
+  IN_USE
+  MAINTENANCE
+  RETIRED
+}
+
+// ─── CORE MODELS ──────────────────────────────────────────────────────────────
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  logoUrl     String?
+  website     String?
+  email       String?
+  phone       String?
+  address     String?
+  city        String?
+  country     String   @default("Kenya")
+  currency    String   @default("KES")
+  timezone    String   @default("Africa/Nairobi")
+  isActive    Boolean  @default(true)
+  plan        String   @default("free")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members      OrganizationMember[]
+  projects     Project[]
+  clients      Client[]
+  inventory    InventoryItem[]
+  notifications Notification[]
+
+  @@map("organizations")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  avatarUrl     String?
+  phone         String?
+  jobTitle      String?
+  bio           String?
+  isActive      Boolean  @default(true)
+  emailVerified Boolean  @default(false)
+  mfaEnabled    Boolean  @default(false)
+  lastLoginAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships          OrganizationMember[]
+  assignedTasks        Task[]               @relation("TaskAssignee")
+  createdTasks         Task[]               @relation("TaskCreator")
+  siteReports          SiteReport[]
+  uploadedDrawings     Drawing[]
+  sentMessages         ChatMessage[]
+  aiConversations      AIConversation[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  createdProjects      Project[]            @relation("ProjectCreator")
+
+  @@map("users")
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  role           UserRole     @default(ARCHITECT)
+  isOwner        Boolean      @default(false)
+  joinedAt       DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_members")
+}
+
+// ─── PROJECTS ─────────────────────────────────────────────────────────────────
+
+model Project {
+  id             String        @id @default(cuid())
+  organizationId String
+  clientId       String?
+  createdById    String
+  name           String
+  code           String
+  description    String?
+  status         ProjectStatus @default(ACTIVE)
+  stage          ProjectStage  @default(CONCEPT)
+  coverImageUrl  String?
+  address        String?
+  city           String?
+  country        String        @default("Kenya")
+  latitude       Float?
+  longitude      Float?
+  startDate      DateTime?
+  endDate        DateTime?
+  budget         Float         @default(0)
+  currency       String        @default("KES")
+  contractValue  Float?
+  progress       Int           @default(0)
+  riskLevel      String        @default("LOW")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client?      @relation(fields: [clientId], references: [id])
+  createdBy    User         @relation("ProjectCreator", fields: [createdById], references: [id])
+
+  tasks         Task[]
+  drawings      Drawing[]
+  siteReports   SiteReport[]
+  budgetItems   BudgetItem[]
+  expenses      Expense[]
+  invoices      Invoice[]
+  purchaseOrders PurchaseOrder[]
+  changeOrders  ChangeOrder[]
+  milestones    Milestone[]
+  stageHistory  ProjectStageHistory[]
+  chatRooms     ChatRoom[]
+
+  @@unique([organizationId, code])
+  @@map("projects")
+}
+
+model ProjectStageHistory {
+  id        String       @id @default(cuid())
+  projectId String
+  stage     ProjectStage
+  notes     String?
+  changedAt DateTime     @default(now())
+  changedBy String?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_stage_history")
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  projectId   String
+  name        String
+  description String?
+  dueDate     DateTime
+  completedAt DateTime?
+  isCompleted Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("milestones")
+}
+
+// ─── TASKS ────────────────────────────────────────────────────────────────────
+
+model Task {
+  id           String       @id @default(cuid())
+  projectId    String
+  assigneeId   String?
+  createdById  String
+  parentTaskId String?
+  title        String
+  description  String?
+  status       TaskStatus   @default(TODO)
+  priority     TaskPriority @default(MEDIUM)
+  tags         String[]     @default([])
+  startDate    DateTime?
+  dueDate      DateTime?
+  completedAt  DateTime?
+  estimatedHours Float?
+  actualHours    Float?
+  position     Int          @default(0)
+  isRecurring  Boolean      @default(false)
+  recurringRule String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee   User?    @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdBy  User     @relation("TaskCreator", fields: [createdById], references: [id])
+  parentTask Task?    @relation("SubTasks", fields: [parentTaskId], references: [id])
+  subTasks   Task[]   @relation("SubTasks")
+
+  dependsOn    TaskDependency[] @relation("DependentTask")
+  dependedOnBy TaskDependency[] @relation("RequiredTask")
+  comments     TaskComment[]
+  attachments  TaskAttachment[]
+
+  @@map("tasks")
+}
+
+model TaskDependency {
+  id            String @id @default(cuid())
+  dependentId   String
+  requiredId    String
+
+  dependent Task @relation("DependentTask", fields: [dependentId], references: [id], onDelete: Cascade)
+  required  Task @relation("RequiredTask", fields: [requiredId], references: [id], onDelete: Cascade)
+
+  @@unique([dependentId, requiredId])
+  @@map("task_dependencies")
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("task_comments")
+}
+
+model TaskAttachment {
+  id        String   @id @default(cuid())
+  taskId    String
+  name      String
+  url       String
+  size      Int
+  mimeType  String
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("task_attachments")
+}
+
+// ─── DRAWINGS ─────────────────────────────────────────────────────────────────
+
+model Drawing {
+  id             String        @id @default(cuid())
+  projectId      String
+  uploadedById   String
+  title          String
+  drawingNumber  String?
+  discipline     String?
+  status         DrawingStatus @default(DRAFT)
+  currentVersion Int           @default(1)
+  fileUrl        String
+  fileSize       Int?
+  fileType       String?
+  thumbnailUrl   String?
+  description    String?
+  tags           String[]      @default([])
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedBy User    @relation(fields: [uploadedById], references: [id])
+
+  versions  DrawingVersion[]
+  comments  DrawingComment[]
+
+  @@map("drawings")
+}
+
+model DrawingVersion {
+  id         String   @id @default(cuid())
+  drawingId  String
+  version    Int
+  fileUrl    String
+  fileSize   Int?
+  notes      String?
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  drawing Drawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+
+  @@map("drawing_versions")
+}
+
+model DrawingComment {
+  id        String   @id @default(cuid())
+  drawingId String
+  userId    String
+  content   String
+  xPos      Float?
+  yPos      Float?
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  drawing Drawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+
+  @@map("drawing_comments")
+}
+
+// ─── SITE OPERATIONS ──────────────────────────────────────────────────────────
+
+model SiteReport {
+  id           String         @id @default(cuid())
+  projectId    String
+  reportedById String
+  type         SiteReportType @default(DAILY)
+  title        String
+  content      String
+  weather      String?
+  temperature  String?
+  workforce    Int?
+  latitude     Float?
+  longitude    Float?
+  reportDate   DateTime       @default(now())
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reportedBy User    @relation(fields: [reportedById], references: [id])
+
+  photos SitePhoto[]
+
+  @@map("site_reports")
+}
+
+model SitePhoto {
+  id           String   @id @default(cuid())
+  siteReportId String
+  url          String
+  caption      String?
+  fileType     String?
+  latitude     Float?
+  longitude    Float?
+  createdAt    DateTime @default(now())
+
+  siteReport SiteReport @relation(fields: [siteReportId], references: [id], onDelete: Cascade)
+
+  @@map("site_photos")
+}
+
+// ─── FINANCE ──────────────────────────────────────────────────────────────────
+
+model BudgetItem {
+  id          String   @id @default(cuid())
+  projectId   String
+  category    String
+  description String
+  budgeted    Float
+  spent       Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("budget_items")
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  projectId   String
+  category    String
+  description String
+  amount      Float
+  vendor      String?
+  receiptUrl  String?
+  expenseDate DateTime @default(now())
+  approvedBy  String?
+  createdAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("expenses")
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  projectId   String
+  invoiceNo   String        @unique
+  clientId    String?
+  status      InvoiceStatus @default(DRAFT)
+  amount      Float
+  tax         Float         @default(0)
+  totalAmount Float
+  dueDate     DateTime?
+  paidAt      DateTime?
+  notes       String?
+  items       Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client  Client? @relation(fields: [clientId], references: [id])
+
+  @@map("invoices")
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  projectId    String
+  poNumber     String              @unique
+  vendor       String
+  status       PurchaseOrderStatus @default(PENDING)
+  totalAmount  Float
+  items        Json?
+  orderDate    DateTime            @default(now())
+  deliveryDate DateTime?
+  notes        String?
+  createdAt    DateTime            @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("purchase_orders")
+}
+
+model ChangeOrder {
+  id          String            @id @default(cuid())
+  projectId   String
+  coNumber    String
+  title       String
+  description String?
+  status      ChangeOrderStatus @default(PENDING)
+  amount      Float
+  reason      String?
+  approvedBy  String?
+  approvedAt  DateTime?
+  createdAt   DateTime          @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("change_orders")
+}
+
+// ─── CLIENTS ──────────────────────────────────────────────────────────────────
+
+model Client {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  company        String?
+  address        String?
+  avatarUrl      String?
+  portalAccess   Boolean  @default(false)
+  portalToken    String?  @unique
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  projects Project[]
+  invoices Invoice[]
+
+  @@map("clients")
+}
+
+// ─── INVENTORY ────────────────────────────────────────────────────────────────
+
+model InventoryItem {
+  id             String            @id @default(cuid())
+  organizationId String
+  name           String
+  category       InventoryCategory @default(MATERIAL)
+  status         InventoryStatus   @default(AVAILABLE)
+  qrCode         String?           @unique
+  quantity       Float             @default(1)
+  unit           String?
+  location       String?
+  condition      String?
+  purchaseDate   DateTime?
+  purchasePrice  Float?
+  notes          String?
+  imageUrl       String?
+  nextMaintenance DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("inventory_items")
+}
+
+// ─── COMMUNICATIONS ───────────────────────────────────────────────────────────
+
+model ChatRoom {
+  id        String   @id @default(cuid())
+  projectId String?
+  name      String
+  isGeneral Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  project  Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+
+  @@map("chat_rooms")
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  roomId     String
+  senderId   String
+  content    String
+  fileUrl    String?
+  fileName   String?
+  fileType   String?
+  isEdited   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User     @relation(fields: [senderId], references: [id])
+
+  @@map("chat_messages")
+}
+
+// ─── AI ───────────────────────────────────────────────────────────────────────
+
+model AIConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String?
+  messages  Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ai_conversations")
+}
+
+// ─── NOTIFICATIONS & AUDIT ────────────────────────────────────────────────────
+
+model Notification {
+  id             String           @id @default(cuid())
+  organizationId String
+  userId         String
+  type           NotificationType @default(SYSTEM)
+  title          String
+  body           String?
+  link           String?
+  isRead         Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  oldData   Json?
+  newData   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
